@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Tenant Task Client</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0d0f14;
+            --card-bg: rgba(22, 28, 38, 0.7);
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-top: 0;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: 700;
+            background: linear-gradient(to right, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: rgba(0, 0, 0, 0.2);
+            color: white;
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: var(--primary);
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-family: inherit;
+        }
+
+        button:hover {
+            background: var(--primary-hover);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .project-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+
+        .project-card h3 {
+            margin: 0 0 5px 0;
+            font-size: 18px;
+            color: #818cf8;
+        }
+
+        .project-card p {
+            margin: 0;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        .error-message {
+            color: #ef4444;
+            font-size: 14px;
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        .header-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .logout-btn {
+            width: auto;
+            padding: 5px 10px;
+            background: #ef4444;
+            font-size: 12px;
+        }
+        .logout-btn:hover {
+            background: #dc2626;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Login Panel -->
+        <div id="login-panel">
+            <h1>SaaS Giriş Ekranı</h1>
+            <div class="form-group">
+                <label for="email">E-posta Adresi</label>
+                <input type="email" id="email" placeholder="ahmet20@email.com" value="ahmet20@email.com">
+            </div>
+            <div class="form-group">
+                <label for="password">Şifre</label>
+                <input type="password" id="password" placeholder="Sifre123!" value="Sifre123!">
+            </div>
+            <button id="login-btn">Giriş Yap</button>
+            <div id="login-error" class="error-message"></div>
+        </div>
+
+        <!-- Dashboard Panel -->
+        <div id="dashboard-panel" class="hidden">
+            <div class="header-actions">
+                <h2 style="margin:0; font-size:20px;" id="welcome-text">Hoş Geldiniz</h2>
+                <button id="logout-btn" class="logout-btn">Çıkış Yap</button>
+            </div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 20px;" id="org-text">Şirket: </div>
+
+            <div style="border-top: 1px solid var(--border-color); padding-top: 20px; margin-bottom: 20px;">
+                <h3 style="margin-top:0; font-size:16px;">Yeni Proje Ekle</h3>
+                <div class="form-group">
+                    <input type="text" id="project-name" placeholder="Proje Adı">
+                </div>
+                <div class="form-group">
+                    <input type="text" id="project-desc" placeholder="Açıklama">
+                </div>
+                <button id="add-project-btn" style="background:#10b981;">Proje Ekle</button>
+                <div id="project-error" class="error-message"></div>
+            </div>
+
+            <h3 style="font-size:16px;">Projeleriniz</h3>
+            <div id="projects-list">
+                <!-- Dynamic Projects -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8080/api';
+        let token = localStorage.getItem('jwt_token');
+        let user = JSON.parse(localStorage.getItem('user_info'));
+
+        const loginPanel = document.getElementById('login-panel');
+        const dashboardPanel = document.getElementById('dashboard-panel');
+        const welcomeText = document.getElementById('welcome-text');
+        const orgText = document.getElementById('org-text');
+        const projectsList = document.getElementById('projects-list');
+
+        if (token && user) {
+            showDashboard();
+        }
+
+        document.getElementById('login-btn').addEventListener('click', async () => {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const errorDiv = document.getElementById('login-error');
+            errorDiv.textContent = '';
+
+            try {
+                const response = await fetch(`${API_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Giriş yapılamadı.');
+                }
+
+                token = data.token;
+                user = { fullName: data.fullName, organizationName: data.organizationName };
+                localStorage.setItem('jwt_token', token);
+                localStorage.setItem('user_info', JSON.stringify(user));
+
+                showDashboard();
+            } catch (err) {
+                errorDiv.textContent = err.message;
+            }
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            localStorage.clear();
+            token = null;
+            user = null;
+            dashboardPanel.classList.add('hidden');
+            loginPanel.classList.remove('hidden');
+        });
+
+        document.getElementById('add-project-btn').addEventListener('click', async () => {
+            const name = document.getElementById('project-name').value;
+            const description = document.getElementById('project-desc').value;
+            const errorDiv = document.getElementById('project-error');
+            errorDiv.textContent = '';
+
+            try {
+                const response = await fetch(`${API_URL}/projects`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ name, description })
+                });
+
+                if (!response.ok) {
+                    const data = await response.json();
+                    throw new Error(data.error || 'Proje eklenemedi.');
+                }
+
+                document.getElementById('project-name').value = '';
+                document.getElementById('project-desc').value = '';
+                fetchProjects();
+            } catch (err) {
+                errorDiv.textContent = err.message;
+            }
+        });
+
+        function showDashboard() {
+            loginPanel.classList.add('hidden');
+            dashboardPanel.classList.remove('hidden');
+            welcomeText.textContent = `Hoş Geldiniz, ${user.fullName}`;
+            orgText.textContent = `Şirket: ${user.organizationName}`;
+            fetchProjects();
+        }
+
+        async function fetchProjects() {
+            try {
+                const response = await fetch(`${API_URL}/projects`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (!response.ok) throw new Error('Projeler getirilemedi.');
+
+                const projects = await response.json();
+                projectsList.innerHTML = '';
+
+                if (projects.length === 0) {
+                    projectsList.innerHTML = '<div style="text-align:center;color:var(--text-muted);">Henüz proje eklenmemiş.</div>';
+                    return;
+                }
+
+                projects.forEach(p => {
+                    const card = document.createElement('div');
+                    card.className = 'project-card';
+                    card.innerHTML = `
+                        <h3>${p.name}</h3>
+                        <p>${p.description}</p>
+                    `;
+                    projectsList.appendChild(card);
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+    </script>
+</body>
+</html>
